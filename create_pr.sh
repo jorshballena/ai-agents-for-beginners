@@ -1,0 +1,13 @@
+#!/bin/bash
+echo "Para crear un Pull Request desde tu branch actual:"
+echo ""
+echo "1. Ve a: https://github.com/jorshballena/ai-agents-for-beginners/compare"
+echo ""
+echo "2. Selecciona:"
+echo "   base: main"
+echo "   compare: claude/code-review-011CUcJbUGrLA6bSiE8hXvLj"
+echo ""
+echo "3. Click en 'Create Pull Request'"
+echo ""
+echo "O usa este enlace directo:"
+echo "https://github.com/jorshballena/ai-agents-for-beginners/pull/new/claude/code-review-011CUcJbUGrLA6bSiE8hXvLj"
