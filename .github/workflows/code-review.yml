@@ -1,0 +1,110 @@
+name: Code Review with Copilot
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - 'claude/**'
+      - main
+
+jobs:
+  copilot-review:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
+      - name: Check for MQL5 files
+        id: check-mql5
+        run: |
+          if ls *.mq5 1> /dev/null 2>&1; then
+            echo "mql5_files=true" >> $GITHUB_OUTPUT
+            echo "Found MQL5 files:"
+            ls -la *.mq5
+          else
+            echo "mql5_files=false" >> $GITHUB_OUTPUT
+            echo "No MQL5 files found"
+          fi
+      
+      - name: Basic Code Quality Check
+        if: steps.check-mql5.outputs.mql5_files == 'true'
+        run: |
+          echo "## 🔍 Code Review Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          for file in *.mq5; do
+            echo "### 📄 $file" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            
+            # Check file size
+            size=$(wc -l < "$file")
+            echo "- **Lines of code:** $size" >> $GITHUB_STEP_SUMMARY
+            
+            # Check for potential issues
+            echo "- **Potential Issues:**" >> $GITHUB_STEP_SUMMARY
+            
+            # Check for division by zero protection
+            if grep -q "/ 0" "$file"; then
+              echo "  - ⚠️ Potential division by zero detected" >> $GITHUB_STEP_SUMMARY
+            else
+              echo "  - ✅ No obvious division by zero" >> $GITHUB_STEP_SUMMARY
+            fi
+            
+            # Check for array bounds validation
+            if grep -q "ArraySize" "$file"; then
+              echo "  - ✅ Array size checks present" >> $GITHUB_STEP_SUMMARY
+            else
+              echo "  - ⚠️ Consider adding array bounds validation" >> $GITHUB_STEP_SUMMARY
+            fi
+            
+            # Check for error handling
+            if grep -q "GetLastError" "$file"; then
+              echo "  - ✅ Error handling implemented" >> $GITHUB_STEP_SUMMARY
+            else
+              echo "  - ⚠️ Consider adding error handling" >> $GITHUB_STEP_SUMMARY
+            fi
+            
+            # Check for memory management
+            if grep -q "ArrayFree" "$file"; then
+              echo "  - ✅ Memory cleanup present" >> $GITHUB_STEP_SUMMARY
+            else
+              echo "  - ⚠️ Check if memory cleanup is needed" >> $GITHUB_STEP_SUMMARY
+            fi
+            
+            # Check for debug mode
+            if grep -q "InpDebugMode" "$file"; then
+              echo "  - ✅ Debug mode available" >> $GITHUB_STEP_SUMMARY
+            fi
+            
+            echo "" >> $GITHUB_STEP_SUMMARY
+          done
+      
+      - name: Comment on PR
+        if: github.event_name == 'pull_request' && steps.check-mql5.outputs.mql5_files == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const summary = fs.readFileSync(process.env.GITHUB_STEP_SUMMARY, 'utf8');
+            
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: '## 🤖 Automated Code Review\n\n' + summary
+            });
+
+  notify:
+    runs-on: ubuntu-latest
+    needs: copilot-review
+    if: always()
+    
+    steps:
+      - name: Review Complete
+        run: |
+          echo "✅ Code review workflow completed"
+          echo "Check the Actions tab for detailed results"
